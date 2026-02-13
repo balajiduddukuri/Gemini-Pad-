@@ -5,7 +5,7 @@ import {
   ChevronDown, Layout as LayoutIcon, MessageSquare, Replace,
   ArrowRight, Command, FolderOpen, Hash, FileJson, FileText,
   FileType, Globe, Database, Braces, Clipboard, Check, Lightbulb,
-  Code2, Play
+  Code2, Play, BookOpen, ExternalLink, Info
 } from 'lucide-react';
 import { FileItem } from './types';
 import { geminiService } from './services/gemini';
@@ -145,7 +145,7 @@ const App: React.FC = () => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiOutput, setAiOutput] = useState<string>('');
   const [showAiPanel, setShowAiPanel] = useState(false);
-  const [aiPanelTab, setAiPanelTab] = useState<'insights' | 'solver'>('insights');
+  const [aiPanelTab, setAiPanelTab] = useState<'insights' | 'solver' | 'docs'>('insights');
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [findText, setFindText] = useState('');
@@ -157,6 +157,10 @@ const App: React.FC = () => {
   // Solver State
   const [problemInput, setProblemInput] = useState('');
   const [solutionOutput, setSolutionOutput] = useState('');
+
+  // Docs State
+  const [docsInput, setDocsInput] = useState('');
+  const [docsOutput, setDocsOutput] = useState<{text: string, sources: {uri: string, title: string}[]} | null>(null);
 
   const activeFile = files.find(f => f.id === activeFileId) || null;
 
@@ -219,6 +223,20 @@ const App: React.FC = () => {
       setSolutionOutput(result || '// No solution generated');
     } catch (err) {
       setSolutionOutput('// Error generating solution');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleFetchDocs = async () => {
+    if (!docsInput) return;
+    setAiLoading(true);
+    try {
+      const lang = activeFile?.language || 'javascript';
+      const result = await geminiService.fetchDocumentation(docsInput, lang);
+      setDocsOutput(result);
+    } catch (err) {
+      console.error(err);
     } finally {
       setAiLoading(false);
     }
@@ -323,6 +341,9 @@ const App: React.FC = () => {
             <span className="text-orange-400 font-bold cursor-pointer flex items-center gap-1" onClick={() => { setAiPanelTab('solver'); setShowAiPanel(true); }}>
               <Lightbulb size={12} /> AI SOLVER
             </span>
+            <span className="text-blue-400 font-bold cursor-pointer flex items-center gap-1" onClick={() => { setAiPanelTab('docs'); setShowAiPanel(true); }}>
+              <BookOpen size={12} /> DOCS
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -426,7 +447,7 @@ const App: React.FC = () => {
               </div>
             )}
 
-            {/* AI Panel (Insights & Solver) */}
+            {/* AI Panel (Insights, Solver, Docs) */}
             {showAiPanel && (
               <div className="w-[450px] border-l border-slate-800 bg-slate-900 flex flex-col animate-in slide-in-from-right duration-300 z-30">
                 {/* Panel Header & Tabs */}
@@ -451,6 +472,12 @@ const App: React.FC = () => {
                     >
                       Problem Solver
                     </button>
+                    <button 
+                      onClick={() => setAiPanelTab('docs')}
+                      className={`pb-2 text-[10px] font-bold uppercase tracking-widest transition-all ${aiPanelTab === 'docs' ? 'text-blue-400 border-b-2 border-blue-400' : 'text-slate-500 hover:text-slate-300'}`}
+                    >
+                      Documentation
+                    </button>
                   </div>
                 </div>
 
@@ -467,7 +494,7 @@ const App: React.FC = () => {
                         <MarkdownViewer content={aiOutput || "Select code and click 'Explain' in the status bar to see analysis."} />
                       )}
                     </div>
-                  ) : (
+                  ) : aiPanelTab === 'solver' ? (
                     <div className="flex-1 flex flex-col p-4 gap-4">
                       <div className="flex flex-col gap-2">
                         <label className="text-[10px] font-bold text-orange-500 uppercase tracking-widest flex items-center gap-2">
@@ -483,7 +510,7 @@ const App: React.FC = () => {
                       <button 
                         onClick={handleSolveProblem}
                         disabled={aiLoading || !problemInput}
-                        className="w-full py-2 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2"
+                        className="w-full py-2 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-orange-950/20"
                       >
                         {aiLoading ? <Cpu size={14} className="animate-spin" /> : <Play size={14} fill="currentColor" />}
                         GENERATE SOLUTION
@@ -508,6 +535,71 @@ const App: React.FC = () => {
                         </div>
                       )}
                     </div>
+                  ) : (
+                    <div className="flex-1 flex flex-col p-4 gap-4">
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] font-bold text-blue-500 uppercase tracking-widest flex items-center gap-2">
+                          <BookOpen size={12} /> Search Documentation
+                        </label>
+                        <div className="flex gap-2">
+                          <input 
+                            type="text"
+                            placeholder="Topic (e.g. 'Python asyncio', 'React Hooks')"
+                            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 outline-none focus:border-blue-500"
+                            value={docsInput}
+                            onChange={(e) => setDocsInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleFetchDocs()}
+                          />
+                          <button 
+                            onClick={handleFetchDocs}
+                            disabled={aiLoading || !docsInput}
+                            className="p-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-white disabled:opacity-50 transition-colors"
+                          >
+                            <Search size={16} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {aiLoading ? (
+                        <div className="flex flex-col items-center justify-center h-48 gap-4 text-slate-500 opacity-50">
+                          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                          <span className="text-[10px] font-bold tracking-[0.3em]">SEARCHING SOURCES</span>
+                        </div>
+                      ) : docsOutput ? (
+                        <div className="flex-1 flex flex-col gap-6 min-h-0 overflow-y-auto pr-2">
+                          <div className="bg-slate-950/50 rounded-lg p-4 border border-slate-800">
+                             <MarkdownViewer content={docsOutput.text} />
+                          </div>
+                          
+                          {docsOutput.sources.length > 0 && (
+                            <div className="space-y-3">
+                              <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                                <Info size={12} /> Verified Sources
+                              </h4>
+                              <div className="grid gap-2">
+                                {docsOutput.sources.map((source, i) => (
+                                  <a 
+                                    key={i} 
+                                    href={source.uri} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="flex items-center justify-between p-2.5 bg-slate-800/40 hover:bg-slate-800 rounded-md border border-slate-800 group transition-all"
+                                  >
+                                    <span className="text-xs text-blue-400 truncate flex-1 pr-4">{source.title || source.uri}</span>
+                                    <ExternalLink size={12} className="text-slate-600 group-hover:text-blue-400" />
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex-1 flex flex-col items-center justify-center text-slate-600 text-center gap-4 opacity-40 py-12">
+                          <BookOpen size={48} strokeWidth={1} />
+                          <p className="text-xs max-w-[200px]">Search for any programming concept or library to get instant documentation powered by Gemini.</p>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -515,7 +607,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Status Bar */}
-          <div className="h-7 bg-emerald-700 text-white flex items-center px-4 text-[10px] justify-between uppercase font-bold tracking-tight">
+          <div className="h-7 bg-emerald-700 text-white flex items-center px-4 text-[10px] justify-between uppercase font-bold tracking-tight relative z-20">
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2 bg-white/10 px-2 py-0.5 rounded cursor-pointer group hover:bg-white/20 transition-all" onClick={handleAskAI}>
                 <Cpu size={12} className="group-hover:rotate-12 transition-transform" />
@@ -524,6 +616,10 @@ const App: React.FC = () => {
               <div className="flex items-center gap-2 bg-white/10 px-2 py-0.5 rounded cursor-pointer group hover:bg-white/20 transition-all" onClick={() => { setAiPanelTab('solver'); setShowAiPanel(true); }}>
                 <Lightbulb size={12} className="group-hover:scale-110 transition-transform text-yellow-300" />
                 <span>SOLVE PROBLEM</span>
+              </div>
+              <div className="flex items-center gap-2 bg-white/10 px-2 py-0.5 rounded cursor-pointer group hover:bg-white/20 transition-all" onClick={() => { setAiPanelTab('docs'); setShowAiPanel(true); }}>
+                <BookOpen size={12} className="group-hover:translate-x-0.5 transition-transform text-blue-300" />
+                <span>DOCS</span>
               </div>
               <div className="opacity-80">Lines: {activeFile?.content.split('\n').length || 0}</div>
             </div>

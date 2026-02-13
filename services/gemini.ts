@@ -74,6 +74,28 @@ export const geminiService = {
     return response.text;
   },
 
+  async fetchDocumentation(query: string, language: string) {
+    const ai = getAIClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3-pro-preview",
+      contents: `Find and summarize professional documentation for: "${query}" in the context of ${language}. 
+      Provide clear explanations, usage examples, and best practices.`,
+      config: {
+        tools: [{ googleSearch: {} }],
+        temperature: 0.2,
+      },
+    });
+
+    const sources = response.candidates?.[0]?.groundingMetadata?.groundingChunks
+      ?.map((chunk: any) => chunk.web)
+      .filter((web: any) => web && web.uri) || [];
+
+    return {
+      text: response.text,
+      sources: sources
+    };
+  },
+
   async autocompleteCode(context: string, language: string) {
     const ai = getAIClient();
     const response = await ai.models.generateContent({
