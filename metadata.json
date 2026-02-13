@@ -1,0 +1,5 @@
+{
+  "name": "Gemini-Pad++",
+  "description": "A high-performance, AI-powered code editor inspired by the classic Notepad++. Features multi-tab editing, intelligent syntax generation, and integrated Gemini reasoning for coding assistance.",
+  "requestFramePermissions": []
+}
